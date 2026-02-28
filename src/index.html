@@ -9,12 +9,14 @@
   </head>
 
   <body>
-    <!-- Custom Title Bar -->
     <div class="titlebar">
       <div class="titlebar-left">
         <span class="titlebar-title">OpenCode Provider Manager</span>
       </div>
       <div class="titlebar-right">
+        <button id="help-btn" class="help-btn" title="使用说明">
+          ?
+        </button>
         <button id="theme-toggle" class="theme-toggle" title="切换主题">
           <svg id="theme-icon-dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
@@ -46,89 +48,239 @@
       </div>
     </div>
 
-    <!-- Main Content -->
     <div class="main-content">
-      <main class="container">
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="add">添加 Provider</button>
-          <button class="tab-btn" data-tab="list">已配置列表</button>
-        </div>
+      <div id="status-message" class="status-message"></div>
 
-        <div class="tab-content active" id="tab-add">
-          <section class="card">
-            <h2>添加 Provider</h2>
-            
+      <main class="workspace">
+        <section class="panel wizard-panel">
+          <div class="panel-header">
+            <h2>导入向导</h2>
+            <span class="panel-tip">项目内 opencode.json</span>
+          </div>
+
+          <div class="steps" id="steps-indicator"></div>
+
+          <div id="step-1" class="step-page active">
+            <h3>1. 选择项目文件夹</h3>
+            <p class="hint">如果项目根目录已有 <code>opencode.json</code>，将读取并增量修改；如果没有，将自动创建。</p>
             <div class="form-group">
-              <label for="provider-name">Provider 名称</label>
-              <input type="text" id="provider-name" placeholder="myprovider" />
+              <label for="project-dir">项目目录</label>
+              <div class="inline-row">
+                <input id="project-dir" type="text" placeholder="E:\\my-project" />
+                <button id="browse-project-btn" class="btn-small" type="button">浏览</button>
+              </div>
             </div>
-            
+            <div class="meta-card">
+              <div><span class="meta-label">配置文件</span><code id="config-path">未选择</code></div>
+              <div><span class="meta-label">状态</span><span id="config-state">未检测</span></div>
+            </div>
+          </div>
+
+          <div id="step-2" class="step-page">
+            <h3>2. 输入 Provider 信息</h3>
+            <div class="form-group">
+              <label for="provider-id">Provider ID（自动生成，可改）</label>
+              <input id="provider-id" type="text" placeholder="myprovider" />
+            </div>
+            <div class="form-group">
+              <label for="provider-name">显示名称</label>
+              <input id="provider-name" type="text" placeholder="My Provider" />
+            </div>
             <div class="form-group">
               <label for="base-url">Base URL</label>
-              <input type="text" id="base-url" placeholder="https://api.example.com/v1" />
+              <input id="base-url" type="text" placeholder="https://api.example.com/v1" />
             </div>
-            
             <div class="form-group">
               <label for="api-key">API Key</label>
-              <input type="password" id="api-key" placeholder="sk-xxxxxxxx" />
+              <input id="api-key" type="password" placeholder="sk-xxxxxxxx" />
             </div>
-            
-            <button id="scan-btn" class="btn secondary">
-              <span class="btn-text">扫描模型</span>
-              <span class="btn-loading" style="display: none;">扫描中...</span>
-            </button>
+          </div>
 
-            <div id="models-section" style="display: none;">
-              <div class="models-header">
-                <h3>检测到的模型 (<span id="models-count">0</span>)</h3>
-                <div class="models-actions">
-                  <button id="select-all-btn" class="btn-text-link">全选</button>
-                  <button id="deselect-all-btn" class="btn-text-link">取消全选</button>
-                </div>
+          <div id="step-3" class="step-page">
+            <h3>3. 选择模型（可手动补充）</h3>
+            <div class="inline-row">
+              <button id="scan-models-btn" class="btn secondary" type="button">扫描模型</button>
+              <button id="select-all-btn" class="btn-small" type="button">全选</button>
+              <button id="clear-all-btn" class="btn-small" type="button">清空</button>
+            </div>
+            <div class="models-head">
+              <span>已选模型</span>
+              <span id="selected-model-count">0</span>
+            </div>
+            <div id="models-list" class="models-checklist">
+              <div class="empty-state-small">先点击“扫描模型”或手动添加</div>
+            </div>
+            <div class="form-group top-gap">
+              <label for="manual-model-input">手动添加模型</label>
+              <div class="inline-row">
+                <input id="manual-model-input" type="text" placeholder="例如：gpt-5.3-codex" />
+                <button id="add-manual-model-btn" class="btn-small" type="button">添加</button>
               </div>
-              <div id="models-list" class="models-checklist"></div>
             </div>
+            <div id="manual-models" class="tag-list"></div>
+          </div>
 
-            <div id="manual-models-section">
-              <div class="manual-models-header">
-                <h3>手动添加模型</h3>
-                <button id="add-manual-model-btn" class="btn-icon" title="添加模型">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 5v14M5 12h14"/>
-                  </svg>
-                </button>
-              </div>
-              <div id="manual-models-list" class="manual-models-list"></div>
+          <div id="step-4" class="step-page">
+            <h3>4. JSON 预览 / 编辑</h3>
+            <p class="hint">可直接编辑完整 JSON；若你编辑了内容，将以编辑区为准写入。</p>
+            <div class="form-group">
+              <label for="conflict-mode">当 Provider ID 已存在时</label>
+              <select id="conflict-mode">
+                <option value="ask">导入时询问（覆盖/新增后缀）</option>
+                <option value="overwrite">直接覆盖</option>
+                <option value="suffix">自动追加编号后缀新增</option>
+              </select>
             </div>
-            
-            <button id="write-btn" class="btn">
-              <span class="btn-text">保存配置</span>
-              <span class="btn-loading" style="display: none;">保存中...</span>
+            <div class="inline-row">
+              <button id="refresh-preview-btn" class="btn-small" type="button">刷新预览</button>
+              <button id="format-json-btn" class="btn-small" type="button">格式化</button>
+            </div>
+            <textarea id="json-editor" class="json-editor" spellcheck="false"></textarea>
+          </div>
+
+          <div id="step-5" class="step-page">
+            <h3>5. 导入</h3>
+            <div class="import-summary" id="import-summary"></div>
+            <button id="import-btn" class="btn" type="button">
+              <span class="btn-text">开始导入</span>
+              <span class="btn-loading" style="display: none;">导入中...</span>
             </button>
-          </section>
-        </div>
+          </div>
 
-        <div class="tab-content" id="tab-list">
-          <section class="card">
+          <div id="step-6" class="step-page">
+            <h3>6. 导入成功</h3>
+            <div class="success-card">
+              <p id="success-message">配置已成功写入。</p>
+              <p>请重启 OpenCode（或重新进入项目会话）以加载最新配置。</p>
+            </div>
+            <button id="restart-wizard-btn" class="btn secondary" type="button">继续添加其他 Provider</button>
+          </div>
+
+          <div class="wizard-actions">
+            <button id="prev-step-btn" class="btn secondary" type="button">上一步</button>
+            <button id="next-step-btn" class="btn" type="button">下一步</button>
+          </div>
+        </section>
+
+        <section class="panel manager-panel">
+          <div class="panel-header">
+            <h2>配置管理</h2>
+            <span class="panel-tip">可视化 + 可编辑</span>
+          </div>
+
+          <div class="inline-row manager-top-actions">
+            <button id="open-config-file-btn" class="btn-small" type="button">选择配置文件</button>
+            <button id="refresh-manage-btn" class="btn-small" type="button">刷新</button>
+          </div>
+
+          <div class="config-list-wrap">
+            <h3 class="sub-title">当前会话已管理配置</h3>
+            <div id="managed-config-list" class="config-list">
+              <div class="empty-state-small">还没有已打开的配置</div>
+            </div>
+          </div>
+
+          <div class="provider-list-wrap">
             <div class="list-header">
-              <h2>已配置的 Provider</h2>
-              <button id="refresh-providers-btn" class="btn-small">刷新</button>
+              <h3 class="sub-title">Provider 列表</h3>
+              <span id="manage-provider-count" class="muted">0</span>
             </div>
             <div id="providers-list" class="providers-list">
-              <div class="empty-state">暂无配置的 Provider</div>
+              <div class="empty-state-small">选择一个配置后显示内容</div>
             </div>
+          </div>
+
+          <div id="provider-editor" class="provider-editor hidden">
+            <div class="list-header">
+              <h3 class="sub-title">Provider 详情编辑</h3>
+              <button id="delete-provider-btn" class="btn-small danger" type="button">删除</button>
+            </div>
+            <div class="form-group">
+              <label for="edit-provider-id">Provider ID</label>
+              <input id="edit-provider-id" type="text" readonly />
+            </div>
+            <div class="form-group">
+              <label for="edit-provider-name">显示名称</label>
+              <input id="edit-provider-name" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="edit-provider-base-url">Base URL</label>
+              <input id="edit-provider-base-url" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="edit-provider-api-key">API Key</label>
+              <input id="edit-provider-api-key" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="edit-provider-models">模型（每行一个）</label>
+              <textarea id="edit-provider-models" class="models-editor" spellcheck="false"></textarea>
+            </div>
+            <div class="inline-row">
+              <button id="save-provider-btn" class="btn-small" type="button">保存更改</button>
+              <button id="reload-provider-btn" class="btn-small" type="button">还原</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="help-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="help-title">使用文档 & 常见问题</h3>
+          <button id="help-close-btn" class="modal-close-btn" title="关闭">x</button>
+        </div>
+        <div class="modal-body">
+          <section class="help-section">
+            <h4>一、工具定位</h4>
+            <p>本工具用于在项目级管理 <code>opencode.json</code>。它不会依赖全局配置进行写入：项目内有文件就读取并修改，没有就创建后写入。</p>
+          </section>
+
+          <section class="help-section">
+            <h4>二、快速使用流程</h4>
+            <ol>
+              <li>在左侧导入向导选择项目目录。</li>
+              <li>填写 Provider ID / 显示名 / Base URL / API Key。</li>
+              <li>扫描模型或手动添加模型。</li>
+              <li>在 JSON 预览页检查并可选编辑完整配置。</li>
+              <li>点击导入，完成后重启 OpenCode（或重新进入项目会话）。</li>
+            </ol>
+          </section>
+
+          <section class="help-section">
+            <h4>三、配置管理说明</h4>
+            <ul>
+              <li><strong>选择配置文件</strong>：载入任意已有 <code>opencode.json</code> 进行管理。</li>
+              <li><strong>当前会话已管理配置</strong>：仅是会话内列表，不会删除你的实际文件。</li>
+              <li><strong>Provider 列表</strong>：点击卡片可编辑名称、Base URL、API Key 与模型。</li>
+              <li><strong>删除 Provider</strong>：只删除当前配置中的该 Provider 节点。</li>
+            </ul>
+          </section>
+
+          <section class="help-section">
+            <h4>四、冲突策略（同名 Provider）</h4>
+            <ul>
+              <li><strong>覆盖</strong>：直接更新已有同名 Provider。</li>
+              <li><strong>编号后缀新增</strong>：自动创建类似 <code>provider-2</code>、<code>provider-3</code> 的新条目。</li>
+              <li><strong>导入时询问</strong>：在导入时让你决定本次行为。</li>
+            </ul>
+          </section>
+
+          <section class="help-section">
+            <h4>五、常见问题（QA）</h4>
+            <p><strong>Q1：为什么导入成功后 OpenCode 里看不到新模型？</strong><br/>A：OpenCode 需要重新加载项目配置。请重启 OpenCode 或重新进入该项目会话。</p>
+            <p><strong>Q2：扫描模型失败怎么办？</strong><br/>A：先检查 Base URL 与 API Key；若服务端关闭了模型列表接口，可改为手动添加模型后导入。</p>
+            <p><strong>Q3：这个工具会不会覆盖我的其他配置字段？</strong><br/>A：不会。工具按键级增量修改 <code>provider</code> 节点，其他非冲突字段会保留。</p>
+            <p><strong>Q4：会改全局配置吗？</strong><br/>A：不会。此版本专注项目级 <code>opencode.json</code>。</p>
+            <p><strong>Q5：从“当前会话已管理配置”里关闭会删除文件吗？</strong><br/>A：不会，只是从当前会话列表移除显示。</p>
+          </section>
+
+          <section class="help-section help-footer">
+            <button id="open-github-btn" class="btn-small" type="button">打开项目 GitHub</button>
+            <code>https://github.com/WEP-56/opencode-provider-manager</code>
           </section>
         </div>
-
-        <div id="status-message" class="status-message"></div>
-        
-        <footer class="footer">
-          <p>配置路径: <code id="config-path"></code></p>
-          <p class="footer-note">
-            配置保存后，请运行 <code>opencode /connect</code> 或重启 OpenCode 以加载模型
-          </p>
-        </footer>
-      </main>
+      </div>
     </div>
   </body>
 </html>
